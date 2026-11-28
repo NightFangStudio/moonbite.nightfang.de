@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="/img/icon-180.png">
 <link rel="preload" href="/assets/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site-hop.js"></script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Moonbite">
 <meta property="og:title" content="Moonbite · Free manga, manhua & webtoon reader">
@@ -23,8 +24,8 @@
 <body>
 <header class="site-header">
   <div class="container">
-    <a class="logo logo--app" href="/"><img src="/img/icon-180.png" alt="" width="40" height="40"><span>Moonbite</span></a>
-    <img class="deco" src="/assets/deco/paw.svg" alt="" aria-hidden="true" width="44" height="44">
+    <a class="logo logo--studio" href="https://nightfang.de/"><img src="/assets/brand/lockup.svg" alt="Nightfang" width="300" height="46"><span class="studio-tag">Studios</span></a>
+    <button type="button" class="paw-egg" aria-label="Paw"><img class="deco" src="/assets/deco/paw.svg" alt="" aria-hidden="true" width="44" height="44"></button>
   </div>
 </header>
 <main>
@@ -32,7 +33,11 @@
     <section class="hero hero--split">
       <div>
         <!-- PLACEHOLDER: Moonbite app icon is the real one from the app; swap if it changes -->
-        <img class="app-icon" src="/img/icon-512.png" alt="Moonbite app icon" width="104" height="104">
+        <span class="icon-bite">
+          <img class="app-icon" src="/img/icon-512.png" alt="Moonbite app icon" width="104" height="104">
+          <span class="bite-layer bite-layer--shadow" aria-hidden="true"><span class="bite"></span><span class="bite"></span></span>
+          <span class="bite-layer" aria-hidden="true"><span class="bite"></span><span class="bite"></span></span>
+        </span>
         <h1>Moonbite</h1>
         <p class="lead"><span class="line">Read manga, manhua and webtoons on your iPhone.</span><br>Free, with no ads, no tracking and no paid features.</p>
         <div class="actions">
@@ -143,5 +148,104 @@
     <p class="small">Moonbite is made by Nightfang Studios · <a href="mailto:support@nightfang.de">support@nightfang.de</a></p>
   </div>
 </footer>
+<script>
+/* FAQ: animate each question's height when it opens and closes (CSS alone can't animate to/from auto everywhere). */
+(() => {
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  document.querySelectorAll(".faq details").forEach((d) => {
+    const sum = d.querySelector("summary");
+    let anim = null;
+    sum.addEventListener("click", (e) => {
+      if (calm.matches) return;
+      e.preventDefault();
+      const cs = getComputedStyle(d), px = (v) => parseFloat(cs[v]) || 0;
+      const shut = sum.offsetHeight + px("paddingTop") + px("paddingBottom") + px("borderTopWidth") + px("borderBottomWidth");
+      const from = d.offsetHeight;
+      anim?.cancel();
+      const opening = !d.open || d.classList.contains("is-closing");
+      d.classList.toggle("is-closing", !opening);
+      d.open = true;
+      const to = opening ? d.offsetHeight : shut;
+      d.style.overflow = "hidden";
+      anim = d.animate({ height: [`${from}px`, `${to}px`] }, opening
+        ? { duration: 240, easing: "cubic-bezier(.2, .7, .2, 1)" }
+        : { duration: 200, easing: "cubic-bezier(.4, 0, .2, 1)" });
+      anim.onfinish = () => { if (!opening) d.open = false; d.classList.remove("is-closing"); d.style.overflow = ""; anim = null; };
+    });
+  });
+})();
+/* Easter egg: click the header paw and it walks to the app icon, leaving prints, then takes a bite. Click again to reset. */
+(() => {
+  const paw = document.querySelector(".paw-egg"), icon = document.querySelector(".icon-bite");
+  if (!paw || !icon) return;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const STRIDE = 38, SIZE = 36;
+  let STEP_MS = 300;
+  let layer = null, busy = false;
+  const centre = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + scrollX + r.width / 2, y: r.top + scrollY + r.height / 2, r }; };
+  function reset() { layer?.remove(); layer = null; icon.classList.remove("is-bitten"); }
+  function path() {
+    const p = centre(paw), i = centre(icon);
+    const end = { x: i.x + i.r.width / 2 + SIZE * 0.35, y: i.y - i.r.height * 0.1 };
+    /* route: across above the phone screenshots, down beside them to the "Moonbite" title, then up to the icon.
+       On narrow screens (screenshots below the text) it heads straight down the right side instead. */
+    const title = document.querySelector(".hero h1")?.getBoundingClientRect();
+    const phones = document.querySelector(".hero .phones")?.getBoundingClientRect();
+    const beside = phones && phones.left + scrollX > end.x + 60 && phones.top + scrollY < end.y + 60;
+    const colX = beside ? phones.left + scrollX - 30 : p.x; /* paw + sway stay clear of the screenshots */
+    const low = { x: colX, y: title ? title.top + scrollY + title.height / 2 : end.y + 120 };
+    const top = beside ? { x: colX, y: Math.max(p.y, phones.top + scrollY - SIZE / 2 - 8) } : p;
+    const add = (a, b, k = 1) => ({ x: a.x + b.x * k, y: a.y + b.y * k });
+    const cubic = (a, c1, c2, b, t) => { const u = 1 - t; return { x: u ** 3 * a.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * b.x, y: u ** 3 * a.y + 3 * u * u * t * c1.y + 3 * u * t * t * c2.y + t ** 3 * b.y }; };
+    const segs = [];
+    if (beside) segs.push([p, add(p, { x: -1, y: 0 }, (p.x - top.x) * 0.55), add(top, { x: 0, y: -1 }, Math.min(30, (top.y - p.y) + 20)), top]); /* across, rounding the corner */
+    const drop = low.y - top.y;
+    segs.push([top, add(top, { x: 0, y: 1 }, drop * 0.4), add(low, { x: 0, y: -1 }, drop * 0.35), low]);                                     /* down beside the screenshots */
+    segs.push([low, add(low, { x: -0.5, y: 1 }, 40), add(end, { x: 1, y: 0.7 }, 70), end]);                                                     /* swing round and up to the icon */
+    const fine = [p];
+    for (const sg of segs) for (let k = 1; k <= 150; k++) fine.push(cubic(...sg, k / 150));
+    const steps = []; let run = 0;
+    for (let k = 1; k < fine.length; k++) {
+      const a = fine[k - 1], b = fine[k]; run += Math.hypot(b.x - a.x, b.y - a.y);
+      if (run >= STRIDE || k === fine.length - 1) {
+        run = 0;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x), side = steps.length % 2 ? 1 : -1;
+        let rot = ang * 180 / Math.PI + 90; /* keep turning continuous, so the paw never spins round at ±180° */
+        const prev = steps.length ? steps[steps.length - 1].rot : rot;
+        rot += Math.round((prev - rot) / 360) * 360;
+        steps.push({ x: b.x - Math.sin(ang) * 8 * side, y: b.y + Math.cos(ang) * 8 * side, rot });
+      }
+    }
+    return { start: p, steps };
+  }
+  function put(el, x, y, rot, size) { el.style.cssText = `left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;rotate:${rot}deg`; }
+  function bite() { icon.classList.add("is-bitten"); }
+  paw.addEventListener("click", () => {
+    if (busy) return;
+    if (layer) return reset();
+    const { start, steps } = path();
+    layer = document.createElement("div"); layer.className = "paw-layer"; layer.setAttribute("aria-hidden", "true");
+    document.body.append(layer);
+    const prints = steps.map((s) => { const el = document.createElement("span"); el.className = "paw-print"; put(el, s.x, s.y, s.rot, 16); layer.append(el); return el; });
+    if (calm.matches) { prints.forEach((el) => el.classList.add("is-down")); return bite(); }
+    STEP_MS = Math.min(260, Math.max(160, 4500 / steps.length)); /* steady pace; a long desktop walk stays around 4–5s */
+    busy = true; paw.classList.add("is-away");
+    const walker = document.createElement("span"); walker.className = "paw-walker"; put(walker, 0, 0, 0, SIZE); walker.style.left = walker.style.top = "0px";
+    layer.append(walker);
+    const pos = (s, lift) => `translate(${s.x - SIZE / 2}px, ${s.y - SIZE / 2}px) rotate(${s.rot}deg) scale(${lift ? 1.18 : 1})`;
+    const pts = [{ ...start, rot: steps[0].rot }, ...steps], frames = [];
+    pts.forEach((s, k) => { if (k) frames.push({ transform: pos({ x: (pts[k - 1].x + s.x) / 2, y: (pts[k - 1].y + s.y) / 2, rot: s.rot }, true), offset: (k - 0.5) / steps.length, easing: "ease-in" });
+      frames.push({ transform: pos(s, false), offset: k / steps.length, easing: "ease-out" }); });
+    const walk = walker.animate(frames, { duration: steps.length * STEP_MS, fill: "forwards" });
+    prints.forEach((el, k) => setTimeout(() => el.classList.add("is-down"), (k + 1) * STEP_MS));
+    walk.finished.then(() => {
+      const last = steps[steps.length - 1];
+      return walker.animate([{ transform: pos(last, false) }, { transform: pos({ ...last, x: last.x - 10 }, true), offset: 0.3 }, { transform: pos(last, false) }], { duration: 380, easing: "ease-in-out" }).finished;
+    }).then(() => { bite(); return walker.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 400, fill: "forwards" }).finished; })
+      .then(() => { walker.remove(); paw.classList.remove("is-away"); busy = false; });
+  });
+  addEventListener("resize", () => { if (!busy) reset(); });
+})();
+</script>
 </body>
 </html>
